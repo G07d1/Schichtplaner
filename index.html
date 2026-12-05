@@ -218,6 +218,17 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
 .login-box input { background: var(--input); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px; font-size: 16px; font-family: inherit; width: 100%; margin-bottom: 10px; }
 .login-err { font-size: 12px; color: var(--neg); min-height: 16px; margin-bottom: 6px; }
 .acct-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 10px; color: var(--muted); flex-wrap: wrap; }
+/* KLAPPBARE BEREICHE */
+.fold-hd { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text); user-select: none; -webkit-user-select: none; }
+.fold-hd .fold-sum { flex: 1; min-width: 0; font-weight: 400; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.fold-hd .fold-ic { color: var(--muted); transition: transform .15s; font-size: 11px; }
+.fold.open > .fold-hd .fold-ic { transform: rotate(90deg); }
+.fold.closed > .fold-bd { display: none; }
+.fold.card { margin-bottom: 10px; }
+.fold.card > .fold-hd { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; }
+.fold.card.open > .fold-hd { border-radius: 6px 6px 0 0; border-bottom: none; }
+.fold.card > .fold-bd > :first-child { border-top-left-radius: 0; border-top-right-radius: 0; }
+.fold-sum .warn { font-weight: 600; }
 .cl-list { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
 .cl-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 12px; padding: 2px 4px 2px 9px; font-size: 11px; }
 .cl-chip button { background: none; border: none; color: var(--neg); font-size: 13px; cursor: pointer; padding: 0 4px; font-family: inherit; }
@@ -254,7 +265,9 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
 </div>
 
 <!-- SAVE/LOAD -->
-<div class="savebar">
+<div class="fold closed" id="f-save">
+<div class="fold-hd" onclick="toggleFold('save')"><span class="fold-ic">▶</span>📋 Stand speichern / laden<span class="fold-sum">Backup als Text</span></div>
+<div class="savebar fold-bd">
   <div class="save-row">
     <button class="btn-sv blue" onclick="openSavePanel()">📋 Stand kopieren</button>
     <button class="btn-sv teal" onclick="openLoadPanel()">📥 Stand einfügen</button>
@@ -271,12 +284,14 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
     <textarea id="loadBox" class="state-box" placeholder="Hier den gespeicherten Text einfügen..."></textarea>
     <button class="btn-sv teal" style="margin-top:6px;width:100%" onclick="applyLoadBox()">Stand übernehmen</button>
   </div>
-
-  <div class="status-msg ok" id="statusMsg"></div>
 </div>
+</div>
+<div class="status-msg ok" id="statusMsg" style="padding:0 16px"></div>
 
 <!-- CONFIG -->
-<div class="config">
+<div class="fold closed" id="f-cfg">
+<div class="fold-hd" onclick="toggleFold('cfg')"><span class="fold-ic">▶</span>⚙ Einstellungen<span class="fold-sum" id="sum-cfg"></span></div>
+<div class="config fold-bd">
   <label>STARTJAHR
     <select id="selYear"><option>2025</option><option selected>2026</option><option>2027</option><option>2028</option></select>
   </label>
@@ -343,13 +358,21 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
   </div>
   <div class="config-hint">💡 Startjahr/Startmonat/FSK-Stand = Startpunkt der Berechnung (vom letzten Zeitnachweis) · danach läuft der FSK automatisch über die Jahre weiter · Urlaub/T-Zug gelten für das angezeigte Jahr (inkl. Rest- und Nachtschichturlaub)</div>
 </div>
+</div>
 
 <!-- YEAR SECTION -->
 <div class="section">
-  <div class="section-title" id="yearTitle">JAHRESÜBERSICHT 2026</div>
   <div class="fsk-bar" id="fskBar"></div>
 
+  <div class="fold card open" id="f-year">
+    <div class="fold-hd" onclick="toggleFold('year')"><span class="fold-ic">▶</span><span id="yearTitle">JAHRESÜBERSICHT 2026</span><span class="fold-sum"></span></div>
+    <div class="fold-bd"><div class="year-grid" id="yearGrid"></div></div>
+  </div>
+
   <!-- WHAT-IF -->
+  <div class="fold card closed" id="f-whatif">
+  <div class="fold-hd" onclick="toggleFold('whatif')"><span class="fold-ic">▶</span>Was wäre wenn – Zusatzschichten<span class="fold-sum"></span></div>
+  <div class="fold-bd">
   <div class="whatif">
     <div class="wi-title">WAS WÄRE WENN – ZUSATZSCHICHTEN</div>
     <div class="wi-row">
@@ -358,8 +381,8 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
     </div>
     <div class="wi-result" id="wiResult"></div>
   </div>
-
-  <div class="year-grid" id="yearGrid"></div>
+  </div>
+  </div>
 </div>
 
 <!-- MONTH SECTION -->
@@ -373,6 +396,9 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
     <div class="mstats" id="mstats"></div>
   </div>
 
+  <div class="fold card open" id="f-month">
+  <div class="fold-hd" onclick="toggleFold('month')"><span class="fold-ic">▶</span>Korrektur · Urlaub/T-Zug<span class="fold-sum" id="sum-month"></span></div>
+  <div class="fold-bd">
   <div class="mkorr">
     <label>Monatskorrektur (h):
       <input type="text" id="inpKorr" value="0.07" autocomplete="off" spellcheck="false" onchange="saveKorr()">
@@ -383,18 +409,25 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
     <span class="mkorr-hint">+0,07h Rundungsausgleich (1.) − 0,58h SoBS (letzter Tag) = −0,51h netto</span>
   </div>
   <div id="kontingentBox" class="kontingent"></div>
+  </div>
+  </div>
 
   <div class="cal-wrap">
     <div class="cal-hdr"><div>Mo</div><div>Di</div><div>Mi</div><div>Do</div><div>Fr</div><div>Sa</div><div>So</div></div>
     <div id="calBody"></div>
   </div>
 
+  <div class="fold card closed" id="f-legend" style="margin-top:10px">
+  <div class="fold-hd" onclick="toggleFold('legend')"><span class="fold-ic">▶</span>Legende &amp; Hinweise<span class="fold-sum"></span></div>
+  <div class="fold-bd" style="padding:0 4px 4px">
   <div class="legend" id="legend"></div>
   <div class="hint">
     Auf jeden Tag tippen um ihn zu bearbeiten<br>
     <span class="c-ovr">●</span> = manuell geändert · <span class="c-ft">rote Zahl</span> = Feiertag (bearbeitbar) · <span class="c-note">●</span> = Notiz
   </div>
   <div class="info-box" id="infoBox"></div>
+  </div>
+  </div>
 </div>
 
 <!-- MODAL -->
@@ -510,6 +543,39 @@ function renderLegend() {
     '<div class="li"><span class="mod-badge mod-sl">SL</span>Schließtag (belegt) · „SL ?" = noch offen</div>' +
     '<div class="li"><div class="ld" style="background:' + TYPES.FV.color + '"></div>FT↺ = Feiertag verschoben (Nacht am Vorabend)</div>' +
     '<div class="li"><div class="ld" style="background:' + TYPES.HS.color + '"></div>24/31 bzw. ½F = Heiligabend/Silvester</div>';
+}
+
+// ===== KLAPPBARE BEREICHE (Zustand nur auf diesem Gerät) =====
+const FOLD_DEFAULT = { save:false, cfg:false, year:true, whatif:false, month:true, legend:false };
+let foldState = { ...FOLD_DEFAULT };
+try { Object.assign(foldState, JSON.parse(localStorage.getItem("sp_folds") || "{}")); } catch (e) {}
+function applyFolds() {
+  for (const k in FOLD_DEFAULT) {
+    const el = document.getElementById("f-" + k);
+    if (!el) continue;
+    el.classList.toggle("open", !!foldState[k]);
+    el.classList.toggle("closed", !foldState[k]);
+  }
+}
+function toggleFold(k) {
+  foldState[k] = !foldState[k];
+  try { localStorage.setItem("sp_folds", JSON.stringify(foldState)); } catch (e) {}
+  applyFolds();
+}
+function renderFoldSummaries() {
+  // Einstellungen: Kurzinfo, fehlender +F+-Tag als Warnung
+  const ff = document.getElementById("inpFF").value;
+  const sm = getStartMonth(), sy = getStartYear();
+  document.getElementById("sum-cfg").innerHTML =
+    (ff ? "" : '<span class="warn">⚠ +F+-Tag fehlt · </span>') +
+    document.getElementById("selModell").value + "h · " +
+    (ff ? "+F+ " + ff.slice(8,10) + "." + ff.slice(5,7) + "." + ff.slice(0,4) + " · " : "") +
+    "Start " + MONTHS[sm].slice(0,3) + " " + sy;
+  // Korrektur/Urlaub: Warnungen auch im zugeklappten Zustand
+  const warns = [...document.querySelectorAll("#kontingentBox .warn")].map(w => w.textContent.split("–")[0].split("(")[0].trim());
+  document.getElementById("sum-month").innerHTML = warns.length
+    ? '<span class="warn">' + warns.join(" · ") + '</span>'
+    : "K " + document.getElementById("inpKorr").value + " · SoBS " + document.getElementById("inpSobs").value;
 }
 
 // ===== SCHLIESSTAGE =====
@@ -744,6 +810,7 @@ function saveAnspruch() {
   urlaubMap[viewYear] = parseInt(document.getElementById("inpUrlaubA").value) || 0;
   tzugMap[viewYear]   = parseInt(document.getElementById("inpTzugA").value)   || 0;
   renderKontingent();
+  renderFoldSummaries();
   scheduleSave();
 }
 
@@ -933,6 +1000,7 @@ function render() {
   renderAnspruchInputs();
   renderLegend();
   renderClosureList();
+  applyFolds();
   renderFFInfo();
 
   lastMonths = computeYear(year);
@@ -949,6 +1017,7 @@ function render() {
 
   renderWhatIf();
   renderKontingent();
+  renderFoldSummaries();
 
   document.getElementById("yearGrid").innerHTML = lastMonths.map((ms, mi) => {
     if (!ms.active) return '<div class="mcard inactive"><div class="mn">' + MONTHS[mi].slice(0,3).toUpperCase() + '</div><div class="dash">—</div></div>';
