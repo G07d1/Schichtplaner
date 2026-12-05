@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <meta name="color-scheme" content="light dark">
-<title>Schichtplaner v5.7.1</title>
+<title>Schichtplaner v5.8</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* ===== FARBEN =====
@@ -218,6 +218,12 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
 .login-box input { background: var(--input); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px; font-size: 16px; font-family: inherit; width: 100%; margin-bottom: 10px; }
 .login-err { font-size: 12px; color: var(--neg); min-height: 16px; margin-bottom: 6px; }
 .acct-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 10px; color: var(--muted); flex-wrap: wrap; }
+.cl-list { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
+.cl-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 12px; padding: 2px 4px 2px 9px; font-size: 11px; }
+.cl-chip button { background: none; border: none; color: var(--neg); font-size: 13px; cursor: pointer; padding: 0 4px; font-family: inherit; }
+.cl-add { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cl-add button { background: var(--accent); color: var(--on-accent); border: none; border-radius: 4px; padding: 5px 10px; font-size: 12px; font-family: inherit; cursor: pointer; }
+.mod-sl { background: #b45309; color: #fff; }
 .acct-row button { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 3px 9px; border-radius: 4px; font-size: 10px; font-family: inherit; cursor: pointer; }
 </style>
 </head>
@@ -238,7 +244,7 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
 </div>
 
 <div class="header">
-  <h1>⏱ Schichtplaner v5.7.1</h1>
+  <h1>⏱ Schichtplaner v5.8</h1>
   <span class="badge" id="badgeText">2F · 2S · 2N · 4frei · Bayern · 35h/Woche</span>
   <p>Tippe auf einen Tag um ihn zu bearbeiten</p>
   <div class="acct-row" id="acctRow" style="display:none">
@@ -327,6 +333,14 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
   <label><span id="lblTzug">T-ZUG 2026 (Tage)</span>
     <input type="number" id="inpTzugA" value="8" step="1" min="0" style="width:85px" onchange="saveAnspruch()">
   </label>
+  <label>AG-ANTEIL SCHLIESSTAG (h)
+    <input type="text" id="inpAg" value="1.75" autocomplete="off" spellcheck="false" style="width:85px" onchange="saveClosureSettings()">
+  </label>
+  <div class="config-hint" style="color:var(--muted)">
+    <b>SCHLIESSTAGE</b> – alle eintragen, gezählt werden nur die, die auf eine deiner Schichten fallen
+    <div class="cl-list" id="clList"></div>
+    <div class="cl-add"><input type="date" id="inpClNew"><button type="button" onclick="addClosure()">+ Hinzufügen</button></div>
+  </div>
   <div class="config-hint">💡 Startjahr/Startmonat/FSK-Stand = Startpunkt der Berechnung (vom letzten Zeitnachweis) · danach läuft der FSK automatisch über die Jahre weiter · Urlaub/T-Zug gelten für das angezeigte Jahr (inkl. Rest- und Nachtschichturlaub)</div>
 </div>
 
@@ -442,6 +456,8 @@ const TYPES = {
   FV: { label:"Feiertag (verschoben)", short:"FT↺", color:"#dc2626", tc:"#fff",  mods:{tz:false, zs:false, mh:false} },
   // 24.12./31.12. laut Schulung Folie 53: Früh = ganztägig frei, Zeitkonto −½ IRTAZ; Spät/Nacht = frei ohne Abzug
   HF: { label:"Heiligabend/Silvester (Früh, −½ Tag)", short:"½F", color:"#9f1239", tc:"#fff", mods:{tz:false, zs:false, mh:false} },
+  // Schließtag auf einer Schicht, noch nicht belegt: gerechnet wie Zeitkonto (−Soll) + AG-Anteil
+  SL: { label:"Schließtag (noch nicht belegt)", short:"SL ?", color:"#b45309", tc:"#fff", mods:{tz:false, zs:false, mh:false} },
   HS: { label:"Heiligabend/Silvester (frei)",          short:"24/31", color:"#9f1239", tc:"#fff", mods:{tz:false, zs:false, mh:false} },
 };
 
@@ -451,12 +467,12 @@ const PALETTES = {
   klassisch: {
     F:["#fbbf24","#1c1917"], S:["#f97316","#ffffff"], N:["#1e40af","#e0e7ff"], DF:["#92400e","#fef3c7"],
     FS:["#4b5563","#f3f4f6"], UF:["#1e3a5f","#bfdbfe"], UR:["#7c3aed","#ffffff"], KR:["#be123c","#ffffff"],
-    FT:["#dc2626","#ffffff"], FV:["#dc2626","#ffffff"], HF:["#9f1239","#ffffff"], HS:["#9f1239","#ffffff"],
+    FT:["#dc2626","#ffffff"], FV:["#dc2626","#ffffff"], HF:["#9f1239","#ffffff"], HS:["#9f1239","#ffffff"], SL:["#b45309","#ffffff"],
   },
   pep: {
     F:["#0b84d6","#ffffff"], S:["#c0127a","#ffffff"], N:["#6b2193","#ffffff"], DF:["#3a8bb0","#ffffff"],
     FS:["#4b5563","#f3f4f6"], UF:["#334155","#e2e8f0"], UR:["#16a34a","#ffffff"], KR:["#e11d48","#ffffff"],
-    FT:["#dc2626","#ffffff"], FV:["#dc2626","#ffffff"], HF:["#9f1239","#ffffff"], HS:["#9f1239","#ffffff"],
+    FT:["#dc2626","#ffffff"], FV:["#dc2626","#ffffff"], HF:["#9f1239","#ffffff"], HS:["#9f1239","#ffffff"], SL:["#b45309","#ffffff"],
   },
 };
 let themeSetting   = "auto"; // auto | light | dark
@@ -491,8 +507,52 @@ function renderLegend() {
     items.map(([k,l]) => '<div class="li"><div class="ld" style="background:' + TYPES[k].color + '"></div>' + l + '</div>').join("") +
     '<div class="li"><span class="mod-badge mod-zs">ZS</span>Zusatzschicht</div>' +
     '<div class="li"><span class="mod-badge mod-tz">TZ</span>T-Zug</div>' +
+    '<div class="li"><span class="mod-badge mod-sl">SL</span>Schließtag (belegt) · „SL ?" = noch offen</div>' +
     '<div class="li"><div class="ld" style="background:' + TYPES.FV.color + '"></div>FT↺ = Feiertag verschoben (Nacht am Vorabend)</div>' +
     '<div class="li"><div class="ld" style="background:' + TYPES.HS.color + '"></div>24/31 bzw. ½F = Heiligabend/Silvester</div>';
+}
+
+// ===== SCHLIESSTAGE =====
+// Vorgabe 2027 (Betriebsrat-Liste): 9 feste + 3 flexible (30.07., 30.08., 23.12.). Jeder kann die Liste ändern.
+const DEFAULT_CLOSURES = ["2027-01-29","2027-02-05","2027-03-25","2027-04-02","2027-04-09","2027-05-10",
+                          "2027-07-09","2027-07-30","2027-08-30","2027-09-03","2027-10-04","2027-12-23"];
+let closureDays = [...DEFAULT_CLOSURES];
+let agShareStr  = "1.75";
+function agShare() { return num(agShareStr); }
+
+function renderClosureList() {
+  const sorted = [...closureDays].sort();
+  document.getElementById("clList").innerHTML = sorted.length
+    ? sorted.map(ds => '<span class="cl-chip">' + ds.slice(8,10) + '.' + ds.slice(5,7) + '.' + ds.slice(0,4) +
+        '<button type="button" onclick="removeClosure(\'' + ds + '\')" aria-label="entfernen">✕</button></span>').join("")
+    : '<span class="muted">keine eingetragen</span>';
+  document.getElementById("inpAg").value = agShareStr;
+}
+function addClosure() {
+  const v = document.getElementById("inpClNew").value;
+  if (!v) return;
+  if (!closureDays.includes(v)) closureDays.push(v);
+  document.getElementById("inpClNew").value = "";
+  render();
+}
+function removeClosure(ds) {
+  closureDays = closureDays.filter(x => x !== ds);
+  render();
+}
+function saveClosureSettings() {
+  agShareStr = document.getElementById("inpAg").value.trim() || "0";
+  render();
+}
+// Abdeckung eines Schließtags im Tageseditor
+const CL_COVERS = [
+  ["FS", false, "Zeitkonto"], ["UR", false, "Urlaub"], ["DF", true, "T-Zug"], ["UF", false, "E (unbezahlt)"],
+];
+function coverClosure(i) {
+  modalType = CL_COVERS[i][0]; modalTz = CL_COVERS[i][1]; modalZs = false;
+  const parts = modalDs.split("-");
+  const date  = new Date(+parts[0], +parts[1]-1, +parts[2]);
+  renderModalOpts(autoType(date, getBase(), getFT(+parts[0])), overrides[modalDs] !== undefined);
+  renderModifiers();
 }
 
 const OPT_GROUPS = [
@@ -539,7 +599,7 @@ function fskDelta(type, tz, zs, mhVal, isFTDay, hasOvr, ftLost) {
   // (mit ausgefallener Vorabend-Nacht: normale Nacht +1,08h, belegt durch Zeitnachweis 1. Mai 2026)
   if (isFTDay && !hasOvr && type === "N" && ftLost && mhVal === null) return 8.08;
   if (type === "UR" || type === "KR") return 1.08;
-  if (type === "FS") return -getSoll();
+  if (type === "FS" || type === "SL") return -getSoll();
   if (type === "FT" || type === "FV" || type === "HS") return 0;
   if (type === "HF") return -getSoll() / 2;
   if (type === "UF") return 0;
@@ -646,9 +706,11 @@ function autoType(date, base, ft) {
     const next   = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
     const ftNext = next.getFullYear() === date.getFullYear() ? ft : getFT(next.getFullYear());
     if (ftNext.has(fmtDs(next))) return "FV";   // Nacht liegt im folgenden Feiertag → fällt aus
+    if (closureDays.includes(ds) && !ft.has(ds)) return "SL"; // Nacht wird auf den Starttag gebucht
     return "N";                                  // auch am Feiertag selbst: Nacht wird gearbeitet
   }
   if (ft.has(ds)) return "FT";
+  if ((t === "F" || t === "S") && closureDays.includes(ds)) return "SL";
   // Heiligabend/Silvester (Nacht ist oben schon als Vorabend eines Feiertags erkannt)
   const md = ds.slice(5);
   if ((md === "12-24" || md === "12-31") && (t === "F" || t === "S")) return t === "F" ? "HF" : "HS";
@@ -726,7 +788,9 @@ function renderKontingent() {
     ' &nbsp;|&nbsp; Rest: <b style="color:' + col(tzRest) + '">' + tzRest + '</b>' +
     (urlaubMap[year] === undefined || tzugMap[year] === undefined
       ? '<br><span class="warn">⚠ Anspruch für ' + year + ' noch nicht eingetragen – Standardwerte (oben bei URLAUB/T-ZUG ' + year + ' eintragen)</span>'
-      : '');
+      : '') +
+    (() => { let n = 0; for (const ms of lastMonths) if (ms && ms.active) for (const d of ms.days) if (d.active && d.type === "SL") n++;
+             return n ? '<br><span class="warn">⚠ ' + n + (n === 1 ? ' Schließtag' : ' Schließtage') + ' in ' + year + ' noch nicht belegt (gerechnet als Zeitkonto)</span>' : ''; })();
 }
 
 function loadKorr() {
@@ -782,7 +846,10 @@ function compute(year, startM, fskInit) {
       const isFTDay = ft.has(ds);
       const hasOvr  = overrides[ds] !== undefined;
       const ftLost  = isFTDay && !hasOvr && type === "N" && ftLostNight(date, base, ft);
-      const dd      = fskDelta(type, tz, zs, mhVal, isFTDay, hasOvr, ftLost);
+      // Schließtag: Tag fällt auf eine Schicht → AG-Anteil kommt bei Zeitkonto/Urlaub/T-Zug/E dazu
+      const isCl    = closureDays.includes(ds) && autoType(date, base, ft) === "SL";
+      const clBonus = isCl && (type === "SL" || type === "FS" || type === "UR" || type === "UF" || tz);
+      const dd      = fskDelta(type, tz, zs, mhVal, isFTDay, hasOvr, ftLost) + (clBonus ? agShare() : 0);
       const isWE    = dow === 0 || dow === 6;
       const hasNote = !!notes[ds];
 
@@ -808,7 +875,7 @@ function compute(year, startM, fskInit) {
         weekDelta  += dd;
       }
 
-      days.push({ d, ds, dow, type, t, dd, tz, zs, mh:mhVal, isFTDay, isWE, active, hasOvr, hasNote });
+      days.push({ d, ds, dow, type, t, dd, tz, zs, mh:mhVal, isFTDay, isWE, active, hasOvr, hasNote, isCl });
 
       // End of week (Sunday) or end of month
       if (dow === 0 || d === dim) {
@@ -865,6 +932,7 @@ function render() {
   loadKorr();
   renderAnspruchInputs();
   renderLegend();
+  renderClosureList();
   renderFFInfo();
 
   lastMonths = computeYear(year);
@@ -960,7 +1028,8 @@ function render() {
       const noteDot = day.hasNote ? '<div class="note-dot"></div>' : '';
       const ftLbl   = day.isFTDay && day.hasOvr ? '<span class="ft-label">● FT</span>' : '';
       const tzBadge = day.tz ? '<span class="mod-badge mod-tz">TZ</span>' : '';
-      const zsBadge = day.zs ? '<span class="mod-badge mod-zs">ZS</span>' : '';
+      const zsBadge = (day.zs ? '<span class="mod-badge mod-zs">ZS</span>' : '') +
+                      (day.isCl && day.type !== "SL" ? '<span class="mod-badge mod-sl">SL</span>' : '');
 
       if (day.active) { wDelta += day.dd; wHasActive = true; }
 
@@ -1020,6 +1089,7 @@ function openModal(ds) {
     (!hasOvr && autoT === "FV" ? " · Nacht am Vorabend fällt aus (Feiertag ab 22 Uhr) = 0h" : "") +
     (!hasOvr && autoT === "HF" ? " · Früh am 24./31.12.: frei, Zeitkonto −½ Tag (" + (-getSoll()/2).toFixed(2) + "h) – Urlaub/unbez. Freistellung manuell wählbar" : "") +
     (!hasOvr && autoT === "HS" ? " · Spät am 24./31.12.: frei ohne Abzug = 0h" : "") +
+    (autoT === "SL" ? " · 🏭 Schließtag: bitte belegen – bis dahin als Zeitkonto (" + (agShare() - getSoll()).toFixed(2) + "h)" : "") +
     (!isFTDay && hasOvr ? " · Manuell geändert" : "");
 
   document.getElementById("noteInput").value = notes[ds] || "";
@@ -1050,6 +1120,14 @@ function openModal(ds) {
 
 function renderModalOpts(autoT, hasOvr) {
   let html = "";
+  if (autoT === "SL") {
+    html += '<div class="grp-label">SCHLIESSTAG BELEGEN (+' + agShare().toFixed(2) + 'h AG-Anteil)</div>';
+    CL_COVERS.forEach(([type, tz, lbl], i) => {
+      const active = modalType === type && !!modalTz === tz;
+      html += '<div class="mopt' + (active ? " active" : "") + '" onclick="coverClosure(' + i + ')">' +
+        '<div class="oc" style="background:' + TYPES[type].color + '"></div><span class="otxt">' + lbl + '</span></div>';
+    });
+  }
   for (const group of OPT_GROUPS) {
     html += '<div class="grp-label">' + group.label + '</div>';
     for (const type of group.types) {
@@ -1216,6 +1294,8 @@ function buildState() {
     urlaubMap:     urlaubMap,
     tzugMap:       tzugMap,
     theme:         themeSetting,
+    closureDays:   closureDays,
+    agShare:       agShareStr,
     palette:       paletteSetting,
   };
 }
@@ -1288,6 +1368,8 @@ function applyState(s) {
   else if (s.tzugAnspruch !== undefined) tzugMap[sy] = s.tzugAnspruch;
   viewYear = s.viewYear !== undefined ? parseInt(s.viewYear) : parseInt(sy);
   themeSetting   = s.theme   || "auto";
+  closureDays    = Array.isArray(s.closureDays) ? [...s.closureDays] : [...DEFAULT_CLOSURES];
+  agShareStr     = s.agShare !== undefined ? String(s.agShare) : "1.75";
   paletteSetting = s.palette || "pep";
   applyLook();
   showStatus("✅ Stand geladen!", "ok");
