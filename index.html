@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <meta name="color-scheme" content="light dark">
-<title>Schichtplaner v5.8.1</title>
+<title>Schichtplaner v5.8.2</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* ===== FARBEN =====
@@ -255,7 +255,7 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
 </div>
 
 <div class="header">
-  <h1>⏱ Schichtplaner v5.8.1</h1>
+  <h1>⏱ Schichtplaner v5.8.2</h1>
   <span class="badge" id="badgeText">2F · 2S · 2N · 4frei · Bayern · 35h/Woche</span>
   <p>Tippe auf einen Tag um ihn zu bearbeiten</p>
   <div class="acct-row" id="acctRow" style="display:none">
@@ -917,14 +917,18 @@ function compute(year, startM, fskInit) {
       const isCl    = closureDays.includes(ds) && autoType(date, base, ft) === "SL";
       const clBonus = isCl && (type === "SL" || type === "FS" || type === "UR" || type === "UF" || tz);
       // Schicht von Hand auf einem freien Tag = Zusatzschicht: kein Soll → +8,08 (bzw. eingetragene Stunden)
-      const extraFree = hasOvr && !tz && !isFTDay && (type === "F" || type === "S" || type === "N") && autoType(date, base, ft) === "X";
+      const manShift  = hasOvr && !tz && !isFTDay && (type === "F" || type === "S" || type === "N");
+      const autoDay   = manShift ? autoType(date, base, ft) : null;
+      const extraFree = manShift && autoDay === "X";
+      // Schicht von Hand auf einem #-Tag ist ebenfalls eine Zusatzschicht (Wert bleibt 8,08 − Soll), nur Anzeige "ZS"
+      const extraDF   = manShift && autoDay === "DF";
       const dd      = (extraFree ? fskDelta("X", false, true, mhVal, false, true, false)
                                  : fskDelta(type, tz, zs, mhVal, isFTDay, hasOvr, ftLost)) + (clBonus ? agShare() : 0);
       const isWE    = dow === 0 || dow === 6;
       const hasNote = !!notes[ds];
 
       if (active) {
-        if (zs || extraFree) nZS++;
+        if (zs || extraFree || extraDF) nZS++;
         if (type === "UR") nUR++;
         if (type === "KR") nKR++;
         if (tz)            nTZ++;
@@ -945,7 +949,7 @@ function compute(year, startM, fskInit) {
         weekDelta  += dd;
       }
 
-      days.push({ d, ds, dow, type, t, dd, tz, zs: zs || extraFree, mh:mhVal, isFTDay, isWE, active, hasOvr, hasNote, isCl });
+      days.push({ d, ds, dow, type, t, dd, tz, zs: zs || extraFree || extraDF, mh:mhVal, isFTDay, isWE, active, hasOvr, hasNote, isCl });
 
       // End of week (Sunday) or end of month
       if (dow === 0 || d === dim) {
