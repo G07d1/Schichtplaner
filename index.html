@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <meta name="color-scheme" content="light dark">
-<title>Schichtplaner v5.8.2</title>
+<title>Schichtplaner v5.8.3</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* ===== FARBEN =====
@@ -255,7 +255,7 @@ body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', 
 </div>
 
 <div class="header">
-  <h1>⏱ Schichtplaner v5.8.2</h1>
+  <h1>⏱ Schichtplaner v5.8.3</h1>
   <span class="badge" id="badgeText">2F · 2S · 2N · 4frei · Bayern · 35h/Woche</span>
   <p>Tippe auf einen Tag um ihn zu bearbeiten</p>
   <div class="acct-row" id="acctRow" style="display:none">
@@ -772,7 +772,7 @@ function autoType(date, base, ft) {
     const next   = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
     const ftNext = next.getFullYear() === date.getFullYear() ? ft : getFT(next.getFullYear());
     if (ftNext.has(fmtDs(next))) return "FV";   // Nacht liegt im folgenden Feiertag → fällt aus
-    if (closureDays.includes(ds) && !ft.has(ds)) return "SL"; // Nacht wird auf den Starttag gebucht
+    if (closureDays.includes(fmtDs(next))) return "SL"; // Nacht liegt im folgenden Schließtag → unbelegt
     return "N";                                  // auch am Feiertag selbst: Nacht wird gearbeitet
   }
   if (ft.has(ds)) return "FT";
@@ -914,7 +914,7 @@ function compute(year, startM, fskInit) {
       const hasOvr  = overrides[ds] !== undefined;
       const ftLost  = isFTDay && !hasOvr && type === "N" && ftLostNight(date, base, ft);
       // Schließtag: Tag fällt auf eine Schicht → AG-Anteil kommt bei Zeitkonto/Urlaub/T-Zug/E dazu
-      const isCl    = closureDays.includes(ds) && autoType(date, base, ft) === "SL";
+      const isCl    = autoType(date, base, ft) === "SL";
       const clBonus = isCl && (type === "SL" || type === "FS" || type === "UR" || type === "UF" || tz);
       // Schicht von Hand auf einem freien Tag = Zusatzschicht: kein Soll → +8,08 (bzw. eingetragene Stunden)
       const manShift  = hasOvr && !tz && !isFTDay && (type === "F" || type === "S" || type === "N");
